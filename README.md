@@ -22,7 +22,9 @@ Pensado para gente que entiende qué es un margen o un relleno pero no escribe C
 4. Elige si el cambio se aplica a **todos los elementos con esa clase** o **solo a ese**.
 5. Pulsa **Copiar CSS** y pégalo al final de la hoja de estilos del prototipo.
 
-Atajos: `Alt` arrastra sin imán; con un elemento seleccionado, `Alt` sobre otro mide la distancia hasta él (o hasta los bordes de su contenedor y de la ventana) · `Shift` va de 8 en 8 px · `Esc` suelta la selección · `Supr` elimina el elemento de la vista · `Ctrl+Z` / `Ctrl+Shift+Z` deshacer y rehacer.
+Atajos: `Alt` arrastra sin imán; con un elemento seleccionado, `Alt` sobre otro mide la distancia hasta él (o hasta los bordes de su contenedor y de la ventana) · `Shift` va de 8 en 8 px · `Esc` suelta la selección · flechas: `↑` contenedor, `↓` primer hijo, `←` `→` hermanos · `Supr` elimina el elemento de la vista · `Ctrl+Z` / `Ctrl+Shift+Z` deshacer y rehacer.
+
+Un clic sin arrastrar sobre las zonas de color o los tiradores selecciona lo que hay debajo, así que con un contenedor seleccionado puedes elegir directamente a sus hijos. En la lista de cambios, pulsar un cambio selecciona el elemento al que afecta.
 
 «Usar página» desactiva la selección para poder navegar el prototipo con normalidad.
 

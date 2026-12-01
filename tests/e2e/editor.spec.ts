@@ -520,3 +520,37 @@ test('eliminar un elemento lo oculta en la vista, sin copiarlo, selecciona su co
   await page.keyboard.press('Delete');
   for (let i = 0; i < 3; i++) await expect(cards.nth(i)).toBeHidden();
 });
+
+test('un clic sin arrastrar sobre las zonas del contenedor selecciona al hijo que hay debajo', async ({ page }) => {
+  const cards = page.locator('.cards');
+  await cards.click({ position: { x: 10, y: 10 } });
+  await expect(ui(page, '.el-name')).toContainText('section.cards');
+  // La esquina de la segunda tarjeta queda bajo la zona de relleno o de hueco del contenedor.
+  const b = (await page.locator('.card').nth(1).boundingBox())!;
+  await page.mouse.click(b.x + 4, b.y + 4);
+  await expect(ui(page, '.el-name')).toContainText('article.card');
+  // Y no se ha apuntado ningún cambio.
+  await expect(ui(page, '.foot')).toContainText('Cambios (0)');
+});
+
+test('las flechas recorren contenedor, hijos y hermanos', async ({ page }) => {
+  await page.locator('.card').first().click({ position: { x: 6, y: 6 } });
+  await page.keyboard.press('ArrowUp');
+  await expect(ui(page, '.el-name')).toContainText('section.cards');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(ui(page, '.el-name')).toContainText('card--featured');
+  await page.keyboard.press('ArrowDown');
+  await expect(ui(page, '.el-name')).toContainText('h2');
+});
+
+test('pulsar un cambio de la lista selecciona su elemento', async ({ page }) => {
+  await page.locator('.btn').click();
+  await ui(page, 'button[data-act="mode-text"]').click();
+  await ui(page, 'button[data-prop="font-style"][data-value="italic"]').click();
+  await page.keyboard.press('Escape');
+  await ui(page, 'details summary').click();
+  await ui(page, '.change .what').first().click();
+  await expect(ui(page, '.el-name')).toContainText('a.btn');
+});

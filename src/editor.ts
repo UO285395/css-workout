@@ -17,13 +17,15 @@ type Mode = 'spacing' | 'size' | 'text' | 'layout' | 'border';
 type Kind = 'margin' | 'padding';
 
 const HIT_MIN = 8;
+/** Píxeles que hay que mover el ratón para que cuente como arrastre y no como clic. */
+const CLICK_SLOP = 3;
 /** Propiedades que un elemento en línea ignora; al tocarlas se pasa a `inline-block`. */
 const BLOCK_ONLY = ['width', 'height', 'margin-top', 'margin-bottom'];
 
 export const needsInlineBlock = (display: string, props: readonly string[]) =>
   display === 'inline' && props.some((p) => BLOCK_ONLY.includes(p));
 const STORAGE_PREFIX = 'css-workout:';
-const HELP = 'Arrastra una etiqueta subrayada para cambiar su valor\nAlt sobre otro elemento: medir distancias\nArrastra con Alt: sin imán\nArrastra con Shift: de 8 en 8\nEsc: soltar la selección\nSupr: eliminar el elemento\nCtrl+Z / Ctrl+Shift+Z: deshacer y rehacer';
+const HELP = 'Arrastra una etiqueta subrayada para cambiar su valor\nAlt sobre otro elemento: medir distancias\nArrastra con Alt: sin imán\nArrastra con Shift: de 8 en 8\nEsc: soltar la selección\nFlechas: contenedor, primer hijo y hermanos\nSupr: eliminar el elemento\nCtrl+Z / Ctrl+Shift+Z: deshacer y rehacer';
 
 const SIDE_LABEL: Record<Side, string> = { top: 'superior', right: 'derecho', bottom: 'inferior', left: 'izquierdo' };
 const KIND_LABEL: Record<Kind, string> = { margin: 'Margen', padding: 'Relleno' };
@@ -122,6 +124,8 @@ interface Drag {
   extra: Implied[];
   start: number[];
   pointer: { x: number; y: number };
+  /** Si el ratón no llega a moverse, el clic atraviesa la zona y selecciona lo que hay debajo. */
+  moved: boolean;
   /**
    * `vars`: la variable CSS que vale lo mismo que cada valor, si el imán ha caído en una.
    * `css` y `tip`: valor y aviso ya compuestos, para propiedades que no son un número en px (la sombra).
@@ -657,6 +661,7 @@ export class Editor {
       originals: props.map((p) => this.store.get(selector, p)?.original ?? cs.getPropertyValue(p)),
       extra: this.impliedItems(cs, props).map((it) => ({ ...it, before: this.store.get(selector, it.prop) })),
       pointer: { x: e.clientX, y: e.clientY },
+      moved: false,
     };
     const move = (ev: PointerEvent) => this.onDragMove(ev);
     const up = (ev: PointerEvent) => {
@@ -673,6 +678,8 @@ export class Editor {
   private onDragMove(e: PointerEvent): void {
     const d = this.drag;
     if (!d) return;
+    if (!d.moved && Math.abs(e.clientX - d.pointer.x) + Math.abs(e.clientY - d.pointer.y) < CLICK_SLOP) return;
+    d.moved = true;
     const { values, snapped, vars, css, tip: text } = d.compute(e.clientX - d.pointer.x, e.clientY - d.pointer.y, e);
     for (const x of d.extra) this.store.preview(d.selector, x.prop, x.value, x.original);
     d.props.forEach((p, i) => this.store.preview(d.selector, p, css?.[i] ?? (vars?.[i] ? `var(${vars[i]})` : `${values[i]}px`), d.originals[i]));
@@ -685,13 +692,54 @@ export class Editor {
     tip.style.top = `${e.clientY + 14}px`;
   }
 
-  private onDragEnd(_e: PointerEvent): void {
+  private onDragEnd(e: PointerEvent): void {
     const d = this.drag;
     this.drag = null;
     this.ov.tip.style.display = 'none';
     if (!d) return;
+    if (!d.moved) return this.selectAt(e.clientX, e.clientY);
     const steps = d.props.map((prop, i) => ({ prop, before: d.before[i] }));
     this.store.recordMany(d.selector, [...d.extra.map((x) => ({ prop: x.prop, before: x.before })), ...steps]);
+  }
+
+  /**
+   * Clic sin arrastrar sobre una zona de color o un tirador: selecciona el elemento de la página que hay
+   * debajo, para que las zonas de un contenedor no impidan elegir a sus hijos.
+   */
+  private selectAt(clientX: number, clientY: number): void {
+    // En el marco de móvil o tableta, las coordenadas de la página van respecto al iframe.
+    const off = this.iframe ? this.iframe.getBoundingClientRect() : { left: 0, top: 0 };
+    const hit = this.page.elementsFromPoint(clientX - off.left, clientY - off.top)
+      .find((el) => el !== this.host && el !== this.page.documentElement);
+    if (hit && this.active) this.select(hit);
+  }
+
+  /** Recorrer los elementos con las flechas: arriba el contenedor, abajo el primer hijo, a los lados los hermanos. */
+  private navigate(key: string): boolean {
+    const el = this.selected;
+    if (!el) return false;
+    const visible = (x: Element) => x !== this.host && x.getClientRects().length > 0;
+    let next: Element | null | undefined = null;
+    if (key === 'ArrowUp') next = el.parentElement !== this.page.documentElement ? el.parentElement : null;
+    else if (key === 'ArrowDown') next = Array.from(el.children).find(visible);
+    else {
+      const sibs = Array.from(el.parentElement?.children ?? []).filter(visible);
+      next = sibs[sibs.indexOf(el) + (key === 'ArrowRight' ? 1 : -1)];
+    }
+    if (!next) return false;
+    this.select(next);
+    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    return true;
+  }
+
+  /** Desde la lista de cambios: selecciona el primer elemento visible al que afecta ese cambio. */
+  private selectRule(key: string): void {
+    const sel = parseKey(key).selector.replace(/:hover/g, '');
+    let found: Element | undefined;
+    try { found = Array.from(this.page.querySelectorAll(sel)).find((x) => x.getClientRects().length > 0); } catch { /* selector no válido */ }
+    if (!found) return;
+    this.select(found);
+    found.scrollIntoView({ block: 'center', inline: 'nearest' });
   }
 
   // ---------- Eventos de la página ----------
@@ -749,6 +797,10 @@ export class Editor {
     if (e.key === 'Escape' && this.selected) { this.select(null); e.preventDefault(); return; }
     if (!this.active || this.isTyping(e.target)) return;
     if ((e.key === 'Delete' || e.key === 'Backspace') && this.selected && !mod) { e.preventDefault(); this.removeSelected(); return; }
+    if (e.key.startsWith('Arrow') && !mod && !e.altKey && !e.shiftKey && this.selected) {
+      if (this.navigate(e.key)) e.preventDefault();
+      return;
+    }
     if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) this.store.redo(); else this.store.undo();
@@ -830,6 +882,8 @@ export class Editor {
   }
 
   private onPanelClick(e: MouseEvent): void {
+    const row = (e.target as Element).closest('[data-act="goto"]') as HTMLElement | null;
+    if (row) return this.selectRule(row.dataset.selector!);
     const btn = (e.target as Element).closest('button') as HTMLButtonElement | null;
     if (!btn) return;
     const act = btn.dataset.act;
@@ -1443,7 +1497,7 @@ export class Editor {
       ? '<div class="empty">Todavía no hay cambios.</div>'
       : `<div class="changes">${rows.map((r) => `
           <div class="change">
-            <span class="what" title="${escapeHtml(`${r.selector.replace('{', ' { ')} { ${r.prop}: ${r.value} }`)}">
+            <span class="what" data-act="goto" data-selector="${escapeHtml(r.selector)}" title="${escapeHtml(`${r.selector.replace('{', ' { ')} { ${r.prop}: ${r.value} }`)} · clic para seleccionarlo">
               ${screenTag(r.selector)}<code>${escapeHtml(parseKey(r.selector).selector)}</code> ${isRemoval(r.prop, r.value) ? '<b>eliminado</b> <span class="muted">(solo en la vista)</span>' : `${propLabel(r.prop)}: <span class="muted">${escapeHtml(r.original)} →</span> <b>${escapeHtml(r.value)}</b>`}
             </span>
             <button class="icon" data-act="remove" data-selector="${escapeHtml(r.selector)}" data-prop="${r.prop}" title="Quitar este cambio">✕</button>

@@ -144,5 +144,7 @@ input[type=number].changed { border-color: #3b82f6; background: #eff6ff; }
 .changes { display: grid; gap: 4px; }
 .change { display: flex; gap: 6px; align-items: center; }
 .change .what { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.change .what { cursor: pointer; border-radius: 4px; }
+.change .what:hover { background: #f0f0f3; }
 textarea { width: 100%; height: 96px; flex: none; font: 11px/1.4 ui-monospace, Menlo, monospace; border: 1px solid #d2d2d7; border-radius: 6px; padding: 6px; resize: none; }
 `;

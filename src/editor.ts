@@ -1268,9 +1268,10 @@ export class Editor {
     // Casilla con el color actual y su código: al pulsarla copia el código.
     const copy = none ? '<span class="muted">sin color</span>'
       : `<button class="copy-color" data-act="copy-color" data-value="${hex}" title="Copiar ${hex}" aria-label="Copiar el código ${hex}"><span class="swatch" style="background:${hex}"></span><code>${hex}</code></button>`;
-    return `<span>${styleLabel(prop)}</span>
+    // La casilla va bajo el nombre, donde sobra sitio, para que la pestaña no crezca.
+    return `<span class="color-label">${styleLabel(prop)}${copy}</span>
       <span class="color-row"><input type="color" data-prop="${prop}" value="${none ? '#ffffff' : readValue(cs, prop)}" class="${changed}" aria-label="${styleLabel(prop)}" title="${hex}">${this.eyedropButton(prop)}
-      ${copy}${swatches ? `<span class="swatches">${swatches}</span>` : ''}</span>`;
+      ${swatches ? `<span class="swatches">${swatches}</span>` : ''}</span>`;
   }
 
   /** Copia el código de un color y lo confirma en la propia casilla. */

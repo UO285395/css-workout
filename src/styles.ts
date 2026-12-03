@@ -125,6 +125,13 @@ input[type=color].changed { border-color: #3b82f6; }
 .color-row { display: flex; gap: 6px; align-items: flex-start; }
 .swatches { display: flex; gap: 3px; flex-wrap: wrap; }
 .swatch.var { border-radius: 50%; }
+.palette { display: grid; gap: 4px; margin-bottom: 10px; }
+.pal { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 6px; }
+.pal:hover { background: #f5f5f7; }
+.pal.changed code { color: #b45309; }
+.pal .muted:last-child { margin-left: auto; white-space: nowrap; }
+.eyedrop { flex: none; display: inline-flex; align-items: center; justify-content: center; }
+button svg { vertical-align: -2px; }
 .swatch { width: 18px; height: 18px; padding: 0; border: 1px solid rgba(0,0,0,.18); border-radius: 4px; }
 .swatch.on { outline: 2px solid #3b82f6; outline-offset: 1px; }
 .corners { display: grid; grid-template-columns: 16px 1fr 16px 1fr; gap: 6px 8px; align-items: center; margin-bottom: 10px; }

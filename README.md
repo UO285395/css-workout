@@ -43,6 +43,11 @@ El elemento seleccionado se mantiene al cambiar de tamaño. En la lista de cambi
 
 Como los prototipos no siempre tienen una escala de espaciado fija, al arrastrar el valor se «pega» a los espaciados que ya usa la página (márgenes, rellenos y gaps de todos sus elementos) cuando pasa a menos de 3 px. Así no aparecen valores sueltos como 17 px. El aviso «ya usado en la página» indica cuándo ha ocurrido.
 
+### Colores
+
+- **Cuentagotas:** el botón con la pipeta, junto a cada color (texto, fondo, borde, sombra), toma el color de cualquier punto de la pantalla, incluso fuera del navegador, lo aplica al elemento y copia su código. Sin nada seleccionado, «Tomar un color» solo copia el código. Funciona en Chrome y Edge, los navegadores que tienen cuentagotas.
+- **Colores de la página:** sin nada seleccionado, el panel muestra los colores escritos en las hojas de estilo del prototipo. Cambiar uno lo cambia en todas las reglas que lo usan, variables incluidas, en un solo paso de deshacer, y sale en el CSS copiado.
+
 ### Variables CSS
 
 Si el prototipo define variables (`--espacio-m: 16px`, `--azul: #2563eb`), el editor las aprovecha:
@@ -103,6 +108,7 @@ npm run test:e2e     # pruebas en navegador (Playwright) sobre la demo
 | `src/changes.ts` | Cambios, deshacer/rehacer y generación del CSS |
 | `src/selector.ts` | Selectores por clase o únicos para un elemento |
 | `src/borders.ts` | Sombras (lectura y CSS) y grosores, radios y sombras que ya usa la página |
+| `src/palette.ts` | Colores de las hojas de estilo y dónde se usan, para cambiarlos en toda la página |
 | `src/styles.ts` | Estilos del panel (dentro de un Shadow DOM) |
 
 ## Límites conocidos

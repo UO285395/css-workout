@@ -554,3 +554,40 @@ test('pulsar un cambio de la lista selecciona su elemento', async ({ page }) => 
   await ui(page, '.change .what').first().click();
   await expect(ui(page, '.el-name')).toContainText('a.btn');
 });
+
+test('el cuentagotas toma un color de la pantalla, lo aplica y lo copia', async ({ page }) => {
+  // El cuentagotas real abre un selector del sistema: en la prueba devuelve siempre el mismo color.
+  await page.addInitScript(() => {
+    (window as unknown as { EyeDropper: unknown }).EyeDropper = class { async open() { return { sRGBHex: '#ff6600' }; } };
+  });
+  await page.reload();
+  await ui(page, 'button[data-act="eyedrop"]').click();
+  await expect(ui(page, '.panel')).toContainText('#ff6600');
+
+  const title = page.locator('h1');
+  await title.click();
+  await ui(page, 'button[data-act="mode-text"]').click();
+  await ui(page, 'button[data-act="eyedrop"][data-prop="background-color"]').click();
+  await expect.poll(() => style(title, 'background-color')).toBe('rgb(255, 102, 0)');
+  expect(await page.evaluate(() => window.cssWorkout!.exportCss())).toContain('background-color: #ff6600;');
+});
+
+test('cambiar un color de la paleta lo cambia en todas las reglas que lo usan, en un solo paso', async ({ page }) => {
+  const btn = page.locator('.btn');
+  const pal = ui(page, 'input[data-palette="#2563eb"]');
+  await expect(pal).toBeVisible();
+  await pal.evaluate((el: HTMLInputElement) => {
+    el.value = '#ff0000';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  expect(await style(btn, 'background-color')).toBe('rgb(255, 0, 0)');
+  expect(await style(page.locator('.card--featured'), 'border-top-color')).toBe('rgb(255, 0, 0)');
+  const css = await page.evaluate(() => window.cssWorkout!.exportCss());
+  expect(css).toContain('--azul: #ff0000;');
+  expect(css).toMatch(/\.btn \{\n {2}background: #ff0000;/);
+
+  await expect(ui(page, 'button[data-act="undo"]')).toBeEnabled();
+  await ui(page, 'button[data-act="undo"]').click();
+  expect(await style(btn, 'background-color')).toBe('rgb(37, 99, 235)');
+});

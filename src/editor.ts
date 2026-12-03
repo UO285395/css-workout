@@ -938,6 +938,7 @@ export class Editor {
         break;
       case 'copy': void this.copy(btn); return;
       case 'eyedrop': void this.pickColor(btn.dataset.prop); return;
+      case 'copy-color': void this.copyColor(btn); return;
       case 'compare': this.setComparing(true); return;
     }
     this.renderPanel();
@@ -1264,9 +1265,23 @@ export class Editor {
       `<button class="swatch${cls}${current === value ? ' on' : ''}" data-act="set" data-prop="${prop}" data-value="${escapeHtml(value)}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}" style="background:${escapeHtml(color)}"></button>`;
     const swatches = vars.map((v) => swatch(`var(${v.name})`, v.value, `${v.name}: ${v.value}`, ' var')).join('') +
       used.map((c) => swatch(c, c, `Usado en la página: ${c}`)).join('');
-    return `<span>${styleLabel(prop)}</span>
+    // Casilla con el color actual y su código: al pulsarla copia el código.
+    const copy = none ? '<span class="muted">sin color</span>'
+      : `<button class="copy-color" data-act="copy-color" data-value="${hex}" title="Copiar ${hex}" aria-label="Copiar el código ${hex}"><span class="swatch" style="background:${hex}"></span><code>${hex}</code></button>`;
+    // La casilla va bajo el nombre, donde sobra sitio, para que la pestaña no crezca.
+    return `<span class="color-label">${styleLabel(prop)}${copy}</span>
       <span class="color-row"><input type="color" data-prop="${prop}" value="${none ? '#ffffff' : readValue(cs, prop)}" class="${changed}" aria-label="${styleLabel(prop)}" title="${hex}">${this.eyedropButton(prop)}
-      ${swatches ? `<span class="swatches">${swatches}</span>` : none ? '<span class="muted">sin color</span>' : `<code>${hex}</code>`}</span>`;
+      ${swatches ? `<span class="swatches">${swatches}</span>` : ''}</span>`;
+  }
+
+  /** Copia el código de un color y lo confirma en la propia casilla. */
+  private async copyColor(btn: HTMLButtonElement): Promise<void> {
+    const code = btn.querySelector('code');
+    let ok = false;
+    try { await navigator.clipboard.writeText(btn.dataset.value!); ok = true; } catch { /* sin permiso para el portapapeles */ }
+    if (!code) return;
+    code.textContent = ok ? 'Copiado' : 'No se pudo copiar';
+    setTimeout(() => { code.textContent = btn.dataset.value!; }, 1200);
   }
 
   /** El cuentagotas del navegador (Chrome y Edge); en el resto no existe y no se ofrece. */

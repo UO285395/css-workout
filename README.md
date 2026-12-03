@@ -56,7 +56,7 @@ Si el prototipo define variables (`--espacio-m: 16px`, `--azul: #2563eb`), el ed
 
 ### Colores de la página
 
-Junto a cada color (texto, fondo, borde) aparecen como muestras los colores que ya usa la página, de más a menos usado. Las muestras redondas son variables de color y las cuadradas, colores sueltos; si un color ya tiene variable, solo aparece la variable.
+Junto a cada color (texto, fondo, borde) aparece una casilla con el color actual y su código: pulsarla copia el código (por ejemplo `#222222`). Debajo aparecen como muestras los colores que ya usa la página, de más a menos usado. Las muestras redondas son variables de color y las cuadradas, colores sueltos; si un color ya tiene variable, solo aparece la variable.
 
 Solo se leen las hojas de estilo del mismo dominio; las de otro dominio no se pueden leer desde la página.
 

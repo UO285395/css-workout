@@ -571,3 +571,16 @@ test('el cuentagotas toma un color de la pantalla, lo aplica y lo copia', async 
   await expect.poll(() => style(title, 'background-color')).toBe('rgb(255, 102, 0)');
   expect(await page.evaluate(() => window.cssWorkout!.exportCss())).toContain('background-color: #ff6600;');
 });
+
+test('la casilla del color actual copia su código', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('h1').click();
+  await ui(page, 'button[data-act="mode-text"]').click();
+  const chip = ui(page, 'button[data-act="copy-color"]').first();
+  const hex = await chip.getAttribute('data-value');
+  expect(hex).toMatch(/^#[0-9a-f]{6}$/);
+  await chip.click();
+  await expect(chip).toContainText('Copiado');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(hex);
+  await expect(chip).toContainText(hex!);
+});

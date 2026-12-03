@@ -123,6 +123,11 @@ select.changed { border-color: #3b82f6; background: #eff6ff; }
 input[type=color] { width: 32px; height: 22px; padding: 0; border: 1px solid #d2d2d7; border-radius: 4px; background: none; cursor: pointer; }
 input[type=color].changed { border-color: #3b82f6; }
 .color-row { display: flex; gap: 6px; align-items: flex-start; }
+.color-row > input[type="color"] { flex: none; }
+.color-label { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.copy-color { display: inline-flex; align-items: center; gap: 4px; padding: 1px 5px 1px 2px; font-size: 11px; }
+.copy-color .swatch { width: 14px; height: 14px; }
+.copy-color code { min-width: 7ch; }
 .swatches { display: flex; gap: 3px; flex-wrap: wrap; }
 .swatch.var { border-radius: 50%; }
 .eyedrop { flex: none; display: inline-flex; align-items: center; justify-content: center; }

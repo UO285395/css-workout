@@ -43,6 +43,10 @@ El elemento seleccionado se mantiene al cambiar de tamaño. En la lista de cambi
 
 Como los prototipos no siempre tienen una escala de espaciado fija, al arrastrar el valor se «pega» a los espaciados que ya usa la página (márgenes, rellenos y gaps de todos sus elementos) cuando pasa a menos de 3 px. Así no aparecen valores sueltos como 17 px. El aviso «ya usado en la página» indica cuándo ha ocurrido.
 
+### Cuentagotas
+
+- **Cuentagotas:** el botón con la pipeta, junto a cada color (texto, fondo, borde, sombra), toma el color de cualquier punto de la pantalla, incluso fuera del navegador, lo aplica al elemento y copia su código. Sin nada seleccionado, «Tomar un color» solo copia el código. Funciona en Chrome y Edge, los navegadores que tienen cuentagotas.
+
 ### Variables CSS
 
 Si el prototipo define variables (`--espacio-m: 16px`, `--azul: #2563eb`), el editor las aprovecha:

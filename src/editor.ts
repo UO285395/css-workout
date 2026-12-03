@@ -109,6 +109,8 @@ function hoverRulesCopy(doc: Document): string {
 const toHex = (v: string) => (/^#[0-9a-f]{3}$/i.test(v) ? '#' + v.slice(1).split('').map((c) => c + c).join('') : rgbToHex(v)).toLowerCase();
 /** Elemento eliminado de la vista: se previsualiza pero no se copia. */
 const isRemoval = (prop: string, value: string) => prop === 'display' && value === 'none';
+type EyeDropperCtor = new () => { open(): Promise<{ sRGBHex: string }> };
+const PIPETTE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg>';
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 type Item = { prop: string; value: string; original: string };
@@ -207,6 +209,8 @@ export class Editor {
   private candidates: number[] = [];
   private fontSizes: number[] = [];
   private colors: string[] = [];
+  /** Último color tomado con el cuentagotas. */
+  private picked = '';
   private borderValues: BorderValues = { widths: [], radii: [], shadows: [] };
   private fonts: string[] = [];
   private vars: CssVariable[] = [];
@@ -933,6 +937,7 @@ export class Editor {
         if (confirm('¿Descartar todos los cambios?')) this.store.clear();
         break;
       case 'copy': void this.copy(btn); return;
+      case 'eyedrop': void this.pickColor(btn.dataset.prop); return;
       case 'compare': this.setComparing(true); return;
     }
     this.renderPanel();
@@ -1160,6 +1165,8 @@ export class Editor {
     const focused = this.root.activeElement;
     if (!el) {
       part.innerHTML = `<div class="tab"><div class="empty">${this.active ? 'Haz clic en un elemento de la página para ajustarlo.' : 'Pulsa «Editar» para seleccionar elementos.'}</div>
+        ${this.eyeDropper() ? `<div class="row"><button data-act="eyedrop" title="Toma el color de cualquier punto de la pantalla y copia su código">${PIPETTE} Tomar un color</button>
+          ${this.picked ? `<span class="swatch" style="background:${this.picked}"></span><code>${this.picked}</code> <span class="muted">copiado</span>` : ''}</div>` : ''}
         <ul class="muted help">${HELP.split('\n').map((l) => `<li>${l}</li>`).join('')}</ul></div>`;
       return;
     }
@@ -1258,8 +1265,38 @@ export class Editor {
     const swatches = vars.map((v) => swatch(`var(${v.name})`, v.value, `${v.name}: ${v.value}`, ' var')).join('') +
       used.map((c) => swatch(c, c, `Usado en la página: ${c}`)).join('');
     return `<span>${styleLabel(prop)}</span>
-      <span class="color-row"><input type="color" data-prop="${prop}" value="${none ? '#ffffff' : readValue(cs, prop)}" class="${changed}" aria-label="${styleLabel(prop)}" title="${hex}">
+      <span class="color-row"><input type="color" data-prop="${prop}" value="${none ? '#ffffff' : readValue(cs, prop)}" class="${changed}" aria-label="${styleLabel(prop)}" title="${hex}">${this.eyedropButton(prop)}
       ${swatches ? `<span class="swatches">${swatches}</span>` : none ? '<span class="muted">sin color</span>' : `<code>${hex}</code>`}</span>`;
+  }
+
+  /** El cuentagotas del navegador (Chrome y Edge); en el resto no existe y no se ofrece. */
+  private eyeDropper(): EyeDropperCtor | undefined {
+    return (this.doc.defaultView as (Window & { EyeDropper?: EyeDropperCtor }) | null)?.EyeDropper;
+  }
+
+  private eyedropButton(prop: string): string {
+    return this.eyeDropper()
+      ? `<button class="icon eyedrop" data-act="eyedrop" data-prop="${prop}" title="Cuentagotas: toma el color de cualquier punto de la pantalla" aria-label="Cuentagotas">${PIPETTE}</button>`
+      : '';
+  }
+
+  /**
+   * Cuentagotas: toma un color de cualquier punto de la pantalla, copia su código y, si se pulsó junto a
+   * un campo de color, lo aplica a la selección.
+   */
+  private async pickColor(prop?: string): Promise<void> {
+    const Picker = this.eyeDropper();
+    if (!Picker) return;
+    let hex: string;
+    try {
+      const { sRGBHex } = await new Picker().open();
+      hex = sRGBHex.startsWith('#') ? sRGBHex.toLowerCase() : rgbToHex(sRGBHex);
+    } catch { return; /* cancelado con Esc */ }
+    try { await navigator.clipboard.writeText(hex); } catch { /* sin permiso para el portapapeles */ }
+    this.picked = hex;
+    if (prop === 'shadow-color') this.commit('box-shadow', this.shadowWith('shadow-color', hex));
+    else if (prop) this.commit(prop, hex);
+    this.renderPanel();
   }
 
   private textSection(el: Element, _selector: string): string {
@@ -1337,7 +1374,7 @@ export class Editor {
         ${this.numberField('shadow-blur', String(shadow.blur), '', { changed: shadowChanged })}
         ${this.numberField('shadow-spread', String(shadow.spread), '', { changed: shadowChanged })}
         ${this.numberField('shadow-alpha', String(shadow.alpha), '', { changed: shadowChanged, unit: '%' })}
-        <span>Color</span><span class="row nowrap"><input type="color" data-prop="shadow-color" value="${shadow.color}" class="${shadowChanged ? 'changed' : ''}" aria-label="Color de la sombra"><code>${shadow.color}</code></span>
+        <span>Color</span><span class="row nowrap"><input type="color" data-prop="shadow-color" value="${shadow.color}" class="${shadowChanged ? 'changed' : ''}" aria-label="Color de la sombra">${this.eyedropButton('shadow-color')}<code>${shadow.color}</code></span>
       </div>` : ''}
       ${presets ? `<div class="field"><span class="muted">Sombras de la página</span><span class="swatches">${presets}</span></div>` : ''}`;
   }

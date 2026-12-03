@@ -554,3 +554,20 @@ test('pulsar un cambio de la lista selecciona su elemento', async ({ page }) => 
   await ui(page, '.change .what').first().click();
   await expect(ui(page, '.el-name')).toContainText('a.btn');
 });
+
+test('el cuentagotas toma un color de la pantalla, lo aplica y lo copia', async ({ page }) => {
+  // El cuentagotas real abre un selector del sistema: en la prueba devuelve siempre el mismo color.
+  await page.addInitScript(() => {
+    (window as unknown as { EyeDropper: unknown }).EyeDropper = class { async open() { return { sRGBHex: '#ff6600' }; } };
+  });
+  await page.reload();
+  await ui(page, 'button[data-act="eyedrop"]').click();
+  await expect(ui(page, '.panel')).toContainText('#ff6600');
+
+  const title = page.locator('h1');
+  await title.click();
+  await ui(page, 'button[data-act="mode-text"]').click();
+  await ui(page, 'button[data-act="eyedrop"][data-prop="background-color"]').click();
+  await expect.poll(() => style(title, 'background-color')).toBe('rgb(255, 102, 0)');
+  expect(await page.evaluate(() => window.cssWorkout!.exportCss())).toContain('background-color: #ff6600;');
+});

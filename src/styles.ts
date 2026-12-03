@@ -122,8 +122,12 @@ select { width: 100%; font: inherit; padding: 2px 4px; border: 1px solid #d2d2d7
 select.changed { border-color: #3b82f6; background: #eff6ff; }
 input[type=color] { width: 32px; height: 22px; padding: 0; border: 1px solid #d2d2d7; border-radius: 4px; background: none; cursor: pointer; }
 input[type=color].changed { border-color: #3b82f6; }
-.color-row { display: flex; gap: 6px; align-items: flex-start; }
-.swatches { display: flex; gap: 3px; flex-wrap: wrap; }
+.color-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.color-row > input[type="color"] { flex: none; }
+.color-row > .muted { white-space: nowrap; }
+.copy-color { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 1px 5px 1px 2px; }
+.copy-color code { min-width: 7ch; }
+.swatches { display: flex; gap: 3px; flex-wrap: wrap; flex-basis: 100%; }
 .swatch.var { border-radius: 50%; }
 .eyedrop { flex: none; display: inline-flex; align-items: center; justify-content: center; }
 button svg { vertical-align: -2px; }

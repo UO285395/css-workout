@@ -70,11 +70,6 @@ export class ChangeStore {
     this.commit(items.map((it) => ({ selector, ...it })));
   }
 
-  /** Apunta en el historial, como un solo paso, cambios de varias reglas ya aplicados con `preview`. */
-  recordAcross(items: readonly { selector: string; prop: string; before: Entry | null }[]): void {
-    this.commit(items);
-  }
-
   /** Cambia propiedades de varias reglas como un solo paso (p. ej. el orden de varios hermanos). */
   setAcross(items: readonly { selector: string; prop: string; value: string; original: string }[]): void {
     const befores = items.map(({ selector, prop }) => ({ selector, prop, before: this.get(selector, prop) }));

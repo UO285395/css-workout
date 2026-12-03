@@ -6,7 +6,6 @@ import { UI_CSS } from './styles';
 import { collectVariables, lengthVar, type CssVariable } from './variables';
 import { trackSizes, gapRects } from './grid';
 import { distances } from './distances';
-import { collectPalette, replaceColor, currentColor, type PaletteColor } from './palette';
 import { collectBorderValues, parseShadow, formatShadow, withPart, shadowPart, DEFAULT_SHADOW, type BorderValues, type ShadowPart } from './borders';
 import { SCREENS, screenFor, ruleKey, parseKey, type Screen } from './screens';
 import {
@@ -210,9 +209,6 @@ export class Editor {
   private candidates: number[] = [];
   private fontSizes: number[] = [];
   private colors: string[] = [];
-  private palette: PaletteColor[] = [];
-  /** Lo que había antes en cada regla mientras se arrastra el selector de un color de la paleta. */
-  private paletteBefore: { selector: string; prop: string; before: Entry | null }[] | null = null;
   /** Último color tomado con el cuentagotas. */
   private picked = '';
   private borderValues: BorderValues = { widths: [], radii: [], shadows: [] };
@@ -833,7 +829,6 @@ export class Editor {
     this.candidates = collectSpacingValues(root, ignore);
     this.fontSizes = collectFontSizes(root, ignore);
     this.colors = collectColors(root, ignore);
-    this.palette = collectPalette(this.page);
     this.borderValues = collectBorderValues(root, ignore);
     this.fonts = collectFonts(root, ignore);
     this.vars = collectVariables(this.page);
@@ -877,7 +872,6 @@ export class Editor {
     this.panel.addEventListener('change', (e) => this.onPanelChange(e));
     this.panel.addEventListener('input', (e) => {
       const t = e.target as HTMLInputElement;
-      if (t.dataset.palette) return this.previewPalette(t.dataset.palette, t.value);
       if (t.type !== 'color' || !t.dataset.prop) return;
       if (t.dataset.prop === 'shadow-color') this.previewColor('box-shadow', this.shadowWith('shadow-color', t.value));
       else this.previewColor(t.dataset.prop, t.value);
@@ -951,7 +945,6 @@ export class Editor {
 
   private onPanelChange(e: Event): void {
     const input = e.target as HTMLInputElement | HTMLSelectElement;
-    if (input.dataset.palette) return this.finishPalette(input.dataset.palette, input.value);
     const prop = input.dataset.prop;
     if (!prop || !this.selected) return;
     if (input instanceof HTMLSelectElement) return this.commit(prop, input.value);
@@ -1171,10 +1164,7 @@ export class Editor {
     const el = this.selected;
     const focused = this.root.activeElement;
     if (!el) {
-      // Mientras se usa el selector de un color de la paleta no se redibuja, para no cerrarlo.
-      if (this.paletteBefore) return;
       part.innerHTML = `<div class="tab"><div class="empty">${this.active ? 'Haz clic en un elemento de la página para ajustarlo.' : 'Pulsa «Editar» para seleccionar elementos.'}</div>
-        ${this.paletteSection()}
         ${this.eyeDropper() ? `<div class="row"><button data-act="eyedrop" title="Toma el color de cualquier punto de la pantalla y copia su código">${PIPETTE} Tomar un color</button>
           ${this.picked ? `<span class="swatch" style="background:${this.picked}"></span><code>${this.picked}</code> <span class="muted">copiado</span>` : ''}</div>` : ''}
         <ul class="muted help">${HELP.split('\n').map((l) => `<li>${l}</li>`).join('')}</ul></div>`;
@@ -1277,57 +1267,6 @@ export class Editor {
     return `<span>${styleLabel(prop)}</span>
       <span class="color-row"><input type="color" data-prop="${prop}" value="${none ? '#ffffff' : readValue(cs, prop)}" class="${changed}" aria-label="${styleLabel(prop)}" title="${hex}">${this.eyedropButton(prop)}
       ${swatches ? `<span class="swatches">${swatches}</span>` : none ? '<span class="muted">sin color</span>' : `<code>${hex}</code>`}</span>`;
-  }
-
-  /** Clave de una regla de la paleta: las reglas de las hojas del prototipo valen para todos los tamaños. */
-  private paletteKey(selector: string): string {
-    return ruleKey(selector, SCREENS[0]);
-  }
-
-  /** Color que tiene ahora un color de la paleta, teniendo en cuenta los cambios ya hechos. */
-  private paletteNow(c: PaletteColor): string {
-    const u = c.uses[0];
-    const e = this.store.get(this.paletteKey(u.selector), u.prop);
-    return e ? currentColor(u.value, e.value, c.hex) : c.hex;
-  }
-
-  /** Paleta de la página: cambiar un color lo cambia en todas las reglas del prototipo que lo usan. */
-  private paletteSection(): string {
-    if (!this.active || this.palette.length === 0) return '';
-    const items = this.palette.slice(0, 12).map((c) => {
-      const now = this.paletteNow(c);
-      const where = c.uses.map((u) => `${u.selector} { ${u.prop} }`).join('\n');
-      return `<label class="pal${now !== c.hex ? ' changed' : ''}" title="${escapeHtml(where)}">
-        <input type="color" data-palette="${c.hex}" value="${now}" aria-label="Cambiar ${c.hex} en toda la página">
-        <code>${now}</code>${now !== c.hex ? ` <span class="muted">antes ${c.hex}</span>` : ''}
-        <span class="muted">${c.vars.length ? escapeHtml(c.vars.join(' ')) + ' · ' : ''}${c.uses.length} ${c.uses.length === 1 ? 'regla' : 'reglas'}</span></label>`;
-    }).join('');
-    return `<div class="field"><span>Colores de la página</span>
-      <span class="note">Cambia uno y se cambia en todas las reglas que lo usan.</span></div>
-      <div class="palette">${items}</div>`;
-  }
-
-  private paletteItems(hex: string, to: string) {
-    const c = this.palette.find((p) => p.hex === hex);
-    return (c?.uses ?? []).map((u) => {
-      const selector = this.paletteKey(u.selector);
-      return { selector, prop: u.prop, value: replaceColor(u.value, hex, to), original: this.store.get(selector, u.prop)?.original ?? u.value };
-    });
-  }
-
-  private previewPalette(hex: string, to: string): void {
-    const items = this.paletteItems(hex, to);
-    this.paletteBefore ??= items.map(({ selector, prop }) => ({ selector, prop, before: this.store.get(selector, prop) }));
-    for (const it of items) this.store.preview(it.selector, it.prop, it.value, it.original);
-  }
-
-  /** Al cerrar el selector: todo el cambio de color queda como un solo paso de deshacer. */
-  private finishPalette(hex: string, to: string): void {
-    this.previewPalette(hex, to);
-    const before = this.paletteBefore!;
-    this.paletteBefore = null;
-    this.store.recordAcross(before);
-    this.renderPanel();
   }
 
   /** El cuentagotas del navegador (Chrome y Edge); en el resto no existe y no se ofrece. */
